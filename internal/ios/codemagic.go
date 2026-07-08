@@ -291,44 +291,55 @@ type InitOpts struct {
 }
 
 func InitCodemagic(proj *flutter.Project, bundleID string, opts InitOpts) (*config.GlobalConfig, error) {
-	cfg, err := config.LoadGlobal()
+	global, err := config.LoadGlobal()
 	if err != nil {
 		return nil, err
 	}
 	if opts.Token != "" {
-		cfg.CodemagicToken = opts.Token
+		global.CodemagicToken = opts.Token
+	}
+
+	projCfg, err := config.LoadProject(proj.Root)
+	if err != nil {
+		return nil, err
 	}
 	if opts.AppID != "" {
-		cfg.CodemagicAppID = opts.AppID
+		projCfg.CodemagicAppID = opts.AppID
 	}
 	if opts.WorkflowID != "" {
-		cfg.CodemagicWorkflowID = opts.WorkflowID
+		projCfg.CodemagicWorkflowID = opts.WorkflowID
+	}
+	if bundleID != "" {
+		projCfg.BundleID = bundleID
 	}
 
-	client := NewCodemagicClient(cfg.CodemagicToken)
+	client := NewCodemagicClient(global.CodemagicToken)
 
-	if cfg.CodemagicAppID == "" && cfg.CodemagicToken != "" {
+	if projCfg.CodemagicAppID == "" && global.CodemagicToken != "" {
 		ui.PrintStep("Select Codemagic app for this Flutter project:")
 		appID, err := pickApp(client)
 		if err != nil {
 			return nil, err
 		}
-		cfg.CodemagicAppID = appID
+		projCfg.CodemagicAppID = appID
 	}
 
-	if cfg.CodemagicWorkflowID == "" && cfg.CodemagicToken != "" && cfg.CodemagicAppID != "" {
+	if projCfg.CodemagicWorkflowID == "" && global.CodemagicToken != "" && projCfg.CodemagicAppID != "" {
 		ui.PrintStep("Select iOS workflow (configured in Codemagic UI):")
-		wfID, err := pickWorkflow(client, cfg.CodemagicAppID, "")
+		wfID, err := pickWorkflow(client, projCfg.CodemagicAppID, "")
 		if err != nil {
 			return nil, err
 		}
-		cfg.CodemagicWorkflowID = wfID
+		projCfg.CodemagicWorkflowID = wfID
 	}
 
-	if err := config.SaveGlobal(cfg); err != nil {
+	if err := config.SaveGlobal(global); err != nil {
 		return nil, err
 	}
-	ui.PrintOK("Saved Codemagic app + workflow to local config")
+	if err := config.SaveProject(proj.Root, projCfg); err != nil {
+		return nil, err
+	}
+	ui.PrintOK("Saved Codemagic app + workflow to .automation/config.json (this project only)")
 
 	if opts.WithYAML {
 		if err := writeCodemagicYAML(proj, bundleID, opts.ASCIntegration); err != nil {
@@ -339,7 +350,7 @@ func InitCodemagic(proj *flutter.Project, bundleID string, opts InitOpts) (*conf
 		printUISetupGuide()
 	}
 
-	return cfg, nil
+	return global, nil
 }
 
 func printUISetupGuide() {

@@ -5,6 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/submit-automation/cli/internal/config"
+	"github.com/submit-automation/cli/internal/flutter"
 	"github.com/submit-automation/cli/internal/ios"
 	"github.com/submit-automation/cli/internal/ui"
 )
@@ -74,9 +75,19 @@ API connect (SSH):
 		}
 
 		cfg.CodemagicToken = token
-		cfg.CodemagicAppID = appID
 		if err := config.SaveGlobal(cfg); err != nil {
 			exitErr(err)
+		}
+
+		if proj, err := flutter.FindProject("."); err == nil {
+			projCfg, err := config.LoadProject(proj.Root)
+			if err != nil {
+				exitErr(err)
+			}
+			projCfg.CodemagicAppID = appID
+			if err := config.SaveProject(proj.Root, projCfg); err != nil {
+				exitErr(err)
+			}
 		}
 
 		ui.PrintOK(fmt.Sprintf("Connected — Codemagic app ID: %s", appID))

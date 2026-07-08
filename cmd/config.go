@@ -5,6 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/submit-automation/cli/internal/config"
+	"github.com/submit-automation/cli/internal/flutter"
 	"github.com/submit-automation/cli/internal/ui"
 )
 
@@ -31,10 +32,25 @@ var configSetCmd = &cobra.Command{
 		switch key {
 		case "codemagic-token":
 			cfg.CodemagicToken = value
-		case "codemagic-app-id":
-			cfg.CodemagicAppID = value
-		case "codemagic-workflow":
-			cfg.CodemagicWorkflowID = value
+		case "codemagic-app-id", "codemagic-workflow":
+			proj, err := flutter.FindProject(".")
+			if err != nil {
+				exitErr(fmt.Errorf("%s is per-project — run inside a Flutter project or use automation ios-init", key))
+			}
+			projCfg, err := config.LoadProject(proj.Root)
+			if err != nil {
+				exitErr(err)
+			}
+			if key == "codemagic-app-id" {
+				projCfg.CodemagicAppID = value
+			} else {
+				projCfg.CodemagicWorkflowID = value
+			}
+			if err := config.SaveProject(proj.Root, projCfg); err != nil {
+				exitErr(err)
+			}
+			ui.PrintOK("Saved " + key + " to .automation/config.json")
+			return
 		case "ai-api-key":
 			cfg.AIAPIKey = value
 		case "ai-model":

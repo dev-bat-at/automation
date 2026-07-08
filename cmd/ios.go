@@ -85,14 +85,19 @@ func runIOSDeploy(cmd *cobra.Command) {
 		exitErr(err)
 	}
 
-	cfg, err := config.LoadGlobal()
+	global, err := config.LoadGlobal()
+	if err != nil {
+		exitErr(err)
+	}
+
+	projCfg, err := config.LoadProject(proj.Root)
 	if err != nil {
 		exitErr(err)
 	}
 
 	token, _ := cmd.Flags().GetString("token")
 	if token == "" {
-		token = cfg.CodemagicToken
+		token = global.CodemagicToken
 	}
 	if token == "" {
 		ui.PrintStep("Run: automation ios-init")
@@ -101,11 +106,14 @@ func runIOSDeploy(cmd *cobra.Command) {
 
 	appID, _ := cmd.Flags().GetString("app-id")
 	if appID == "" {
-		appID = cfg.CodemagicAppID
+		appID = projCfg.CodemagicAppID
+	}
+	if appID == "" && global.CodemagicAppID != "" {
+		ui.PrintWarn("Global codemagic-app-id ignored — run automation ios-init in this project folder")
 	}
 	workflow, _ := cmd.Flags().GetString("workflow")
 	if workflow == "" {
-		workflow = cfg.CodemagicWorkflowID
+		workflow = projCfg.CodemagicWorkflowID
 	}
 	wait, _ := cmd.Flags().GetBool("wait")
 
@@ -115,16 +123,16 @@ func runIOSDeploy(cmd *cobra.Command) {
 	}
 
 	changed := false
-	if appID != "" && cfg.CodemagicAppID != appID {
-		cfg.CodemagicAppID = appID
+	if appID != "" && projCfg.CodemagicAppID != appID {
+		projCfg.CodemagicAppID = appID
 		changed = true
 	}
-	if usedWorkflow != "" && cfg.CodemagicWorkflowID != usedWorkflow {
-		cfg.CodemagicWorkflowID = usedWorkflow
+	if usedWorkflow != "" && projCfg.CodemagicWorkflowID != usedWorkflow {
+		projCfg.CodemagicWorkflowID = usedWorkflow
 		changed = true
 	}
 	if changed {
-		_ = config.SaveGlobal(cfg)
+		_ = config.SaveProject(proj.Root, projCfg)
 	}
 }
 
